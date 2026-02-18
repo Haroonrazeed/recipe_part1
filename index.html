@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>RecipeJS App</title>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background:#f5f5f5;
+  margin:0;
+  padding:20px;
+}
+
+header {
+  text-align:center;
+  margin-bottom:20px;
+}
+
+.search-box {
+  margin-top:10px;
+}
+
+#search-input {
+  padding:8px;
+  width:220px;
+}
+
+#clear-search {
+  padding:8px;
+  cursor:pointer;
+  display:none;
+}
+
+#recipe-counter {
+  margin:15px 0;
+  font-weight:bold;
+}
+
+#recipe-container {
+  display:grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px,1fr));
+  gap:15px;
+}
+
+.recipe-card {
+  background:white;
+  padding:15px;
+  border-radius:8px;
+  box-shadow:0 2px 5px rgba(0,0,0,0.1);
+  position:relative;
+}
+
+.favorite-btn {
+  position:absolute;
+  top:10px;
+  right:10px;
+  border:none;
+  background:none;
+  font-size:20px;
+  cursor:pointer;
+}
+
+.controls button {
+  margin:5px 5px 5px 0;
+  padding:6px 10px;
+  cursor:pointer;
+}
+
+.steps-container,
+.ingredients-container {
+  display:none;
+  margin-top:10px;
+}
+
+.visible {
+  display:block;
+}
+
+ul {
+  padding-left:20px;
+}
+
+.step-level-1 { margin-left:15px; }
+.step-level-2 { margin-left:30px; }
+
+@media (max-width:600px) {
+  #recipe-container {
+    grid-template-columns:1fr;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🍳 RecipeJS</h1>
+  <div class="search-box">
+    <input id="search-input" placeholder="Search recipes or ingredients...">
+    <button id="clear-search">✖</button>
+  </div>
+</header>
+
+<p id="recipe-counter"></p>
+
+<section id="recipe-container"></section>
+
+<script>
+const RecipeApp = (() => {
+
+let searchQuery = "";
+let favorites = JSON.parse(localStorage.getItem("recipeFavorites")) || [];
+
+const recipes = [
+  {
+    id:1,
+    title:"Pasta",
+    ingredients:["Pasta","Salt","Oil","Tomato sauce","Garlic"],
+    steps:[
+      "Boil water",
+      "Add pasta",
+      { text:"Prepare sauce",
+        substeps:[
+          "Heat oil",
+          "Add garlic",
+          { text:"Season", substeps:["Add salt","Add pepper"] }
+        ]
+      },
+      "Mix pasta with sauce",
+      "Serve hot"
+    ]
+  },
+  {
+    id:2,
+    title:"Sandwich",
+    ingredients:["Bread","Butter","Vegetables","Cheese"],
+    steps:["Toast bread","Apply butter","Add vegetables","Add cheese","Close sandwich"]
+  },
+  {
+    id:3,
+    title:"Omelette",
+    ingredients:["Eggs","Salt","Pepper","Oil","Onion"],
+    steps:["Beat eggs","Heat pan","Add oil","Pour eggs","Flip and cook"]
+  },
+  {
+    id:4,
+    title:"Salad",
+    ingredients:["Lettuce","Tomato","Cucumber","Salt","Lemon"],
+    steps:["Chop vegetables","Add salt","Add lemon","Mix well"]
+  }
+];
+
+const container = document.getElementById("recipe-container");
+const searchInput = document.getElementById("search-input");
+const clearBtn = document.getElementById("clear-search");
+const counter = document.getElementById("recipe-counter");
+
+/* ---------- recursion ---------- */
+
+const renderSteps = (steps, level=0) => `
+<ul class="step-level-${level}">
+${steps.map(step=>{
+  if(typeof step==="string") return `<li>${step}</li>`;
+  return `<li>${step.text}${renderSteps(step.substeps, level+1)}</li>`;
+}).join("")}
+</ul>`;
+
+/* ---------- cards ---------- */
+
+const createCard = r => `
+<div class="recipe-card">
+
+<button class="favorite-btn" data-id="${r.id}">
+${favorites.includes(r.id) ? "❤️":"🤍"}
+</button>
+
+<h3>${r.title}</h3>
+
+<div class="controls">
+<button class="toggle-btn" data-type="steps" data-id="${r.id}">Show Steps</button>
+<button class="toggle-btn" data-type="ingredients" data-id="${r.id}">Show Ingredients</button>
+</div>
+
+<div class="steps-container" data-id="${r.id}">
+${renderSteps(r.steps)}
+</div>
+
+<div class="ingredients-container" data-id="${r.id}">
+<ul>${r.ingredients.map(i=>`<li>${i}</li>`).join("")}</ul>
+</div>
+
+</div>
+`;
+
+/* ---------- display ---------- */
+
+const updateCounter = n => counter.textContent = `Showing ${n} of ${recipes.length} recipes`;
+
+const updateDisplay = () => {
+  const q = searchQuery.toLowerCase();
+  const filtered = recipes.filter(r =>
+    r.title.toLowerCase().includes(q) ||
+    r.ingredients.some(i=>i.toLowerCase().includes(q))
+  );
+  container.innerHTML = filtered.map(createCard).join("");
+  updateCounter(filtered.length);
+};
+
+/* ---------- favorites ---------- */
+
+const saveFavs = () =>
+  localStorage.setItem("recipeFavorites", JSON.stringify(favorites));
+
+const toggleFav = id => {
+  favorites.includes(id)
+    ? favorites = favorites.filter(f=>f!==id)
+    : favorites.push(id);
+  saveFavs();
+  updateDisplay();
+};
+
+/* ---------- events ---------- */
+
+container.addEventListener("click", e => {
+
+  if(e.target.classList.contains("favorite-btn")){
+    toggleFav(Number(e.target.dataset.id));
+  }
+
+  if(e.target.classList.contains("toggle-btn")){
+    const id = e.target.dataset.id;
+    const type = e.target.dataset.type;
+    const box = document.querySelector(`.${type}-container[data-id="${id}"]`);
+    box.classList.toggle("visible");
+    e.target.textContent = box.classList.contains("visible")
+      ? `Hide ${type}`
+      : `Show ${type}`;
+  }
+});
+
+let timer;
+searchInput.addEventListener("input", () => {
+  clearTimeout(timer);
+  timer = setTimeout(()=>{
+    searchQuery = searchInput.value.trim();
+    clearBtn.style.display = searchQuery ? "inline":"none";
+    updateDisplay();
+  },300);
+});
+
+clearBtn.addEventListener("click", ()=>{
+  searchInput.value="";
+  searchQuery="";
+  clearBtn.style.display="none";
+  updateDisplay();
+});
+
+/* ---------- init ---------- */
+
+updateDisplay();
+
+})();
+</script>
+
+</body>
+</html>
