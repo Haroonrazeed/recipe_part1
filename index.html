@@ -2,284 +2,265 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RecipeJS</title>
+<title>RecipeJS App</title>
 
 <style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{font-family:Arial;background:#f5f5f5}
-header{background:linear-gradient(135deg,#667eea,#764ba2);color:white;text-align:center;padding:2rem}
-main{max-width:1200px;margin:2rem auto;padding:1rem}
-
-.controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-bottom:1.5rem}
-button{padding:8px 14px;border:none;border-radius:20px;cursor:pointer;background:#e0e0e0}
-button.active{background:#667eea;color:white}
-
-#recipe-container{display:flex;flex-wrap:wrap;gap:1.5rem;justify-content:center}
-
-.recipe-card{
-background:white;
-padding:1.5rem;
-width:300px;
-border-radius:12px;
-box-shadow:0 4px 6px rgba(0,0,0,.1)
+body {
+  font-family: Arial, sans-serif;
+  background:#f5f5f5;
+  margin:0;
+  padding:20px;
 }
 
-.recipe-meta{display:flex;gap:10px;margin:.7rem 0}
-
-.difficulty{padding:4px 10px;border-radius:20px;font-size:.8rem;font-weight:bold}
-.easy{background:#d4edda;color:#155724}
-.medium{background:#fff3cd;color:#856404}
-.hard{background:#f8d7da;color:#721c24}
-
-.toggle-btn{margin-top:6px;font-size:.85rem}
-
-.steps-container,.ingredients-container{
-display:none;
-margin-top:10px;
-padding-left:10px;
-border-left:3px solid #667eea;
+header {
+  text-align:center;
+  margin-bottom:20px;
 }
 
-.visible{display:block}
+.search-box {
+  margin-top:10px;
+}
 
-.step{margin:4px 0}
-.nested{margin-left:15px;color:#444}
+#search-input {
+  padding:8px;
+  width:220px;
+}
+
+#clear-search {
+  padding:8px;
+  cursor:pointer;
+  display:none;
+}
+
+#recipe-counter {
+  margin:15px 0;
+  font-weight:bold;
+}
+
+#recipe-container {
+  display:grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px,1fr));
+  gap:15px;
+}
+
+.recipe-card {
+  background:white;
+  padding:15px;
+  border-radius:8px;
+  box-shadow:0 2px 5px rgba(0,0,0,0.1);
+  position:relative;
+}
+
+.favorite-btn {
+  position:absolute;
+  top:10px;
+  right:10px;
+  border:none;
+  background:none;
+  font-size:20px;
+  cursor:pointer;
+}
+
+.controls button {
+  margin:5px 5px 5px 0;
+  padding:6px 10px;
+  cursor:pointer;
+}
+
+.steps-container,
+.ingredients-container {
+  display:none;
+  margin-top:10px;
+}
+
+.visible {
+  display:block;
+}
+
+ul {
+  padding-left:20px;
+}
+
+.step-level-1 { margin-left:15px; }
+.step-level-2 { margin-left:30px; }
+
+@media (max-width:600px) {
+  #recipe-container {
+    grid-template-columns:1fr;
+  }
+}
 </style>
 </head>
 
 <body>
 
 <header>
-<h1>🍳 RecipeJS</h1>
-<p>Functional Cooking Companion</p>
+  <h1>🍳 RecipeJS</h1>
+  <div class="search-box">
+    <input id="search-input" placeholder="Search recipes or ingredients...">
+    <button id="clear-search">✖</button>
+  </div>
 </header>
 
-<main>
+<p id="recipe-counter"></p>
 
-<div class="controls">
-<button data-filter="all" class="active">All</button>
-<button data-filter="easy">Easy</button>
-<button data-filter="medium">Medium</button>
-<button data-filter="hard">Hard</button>
-<button data-filter="quick">Quick</button>
-
-<button data-sort="none" class="active">Default</button>
-<button data-sort="name">Name</button>
-<button data-sort="time">Fastest</button>
-</div>
-
-<div id="recipe-container"></div>
-
-</main>
+<section id="recipe-container"></section>
 
 <script>
 const RecipeApp = (() => {
 
+let searchQuery = "";
+let favorites = JSON.parse(localStorage.getItem("recipeFavorites")) || [];
+
 const recipes = [
-{
-id:1,
-title:"Carbonara",
-time:25,
-difficulty:"easy",
-description:"Creamy pasta",
-ingredients:["Pasta","Eggs","Cheese","Pepper"],
-steps:[
-"Boil pasta",
-{
-text:"Prepare sauce",
-substeps:[
-"Beat eggs",
-"Add cheese",
-{
-text:"Season",
-substeps:["Add pepper","Mix well"]
-}
-]
-},
-"Combine and serve"
-]
-},
-{
-id:2,
-title:"Tikka Masala",
-time:45,
-difficulty:"medium",
-description:"Creamy curry",
-ingredients:["Chicken","Tomato","Cream","Spices"],
-steps:["Cook chicken","Make sauce","Simmer together","Serve"]
-},
-{
-id:3,
-title:"Croissants",
-time:180,
-difficulty:"hard",
-description:"Flaky pastry",
-ingredients:["Flour","Butter","Yeast","Milk"],
-steps:["Make dough","Fold butter","Chill","Bake"]
-},
-{
-id:4,
-title:"Greek Salad",
-time:15,
-difficulty:"easy",
-description:"Fresh salad",
-ingredients:["Tomato","Cucumber","Feta","Olives"],
-steps:["Chop veggies","Mix","Serve"]
-},
-{
-id:5,
-title:"Beef Wellington",
-time:120,
-difficulty:"hard",
-description:"Beef pastry",
-ingredients:["Beef","Mushrooms","Pastry","Egg"],
-steps:["Sear beef","Wrap","Bake"]
-},
-{
-id:6,
-title:"Veg Stir Fry",
-time:20,
-difficulty:"easy",
-description:"Quick veggies",
-ingredients:["Broccoli","Carrot","Sauce"],
-steps:["Heat pan","Cook veggies","Add sauce"]
-},
-{
-id:7,
-title:"Pad Thai",
-time:30,
-difficulty:"medium",
-description:"Thai noodles",
-ingredients:["Noodles","Egg","Peanuts","Sauce"],
-steps:["Cook noodles","Stir fry","Mix sauce"]
-},
-{
-id:8,
-title:"Pizza",
-time:60,
-difficulty:"medium",
-description:"Classic pizza",
-ingredients:["Dough","Sauce","Cheese","Basil"],
-steps:["Prepare base","Add toppings","Bake"]
-}
+  {
+    id:1,
+    title:"Pasta",
+    ingredients:["Pasta","Salt","Oil","Tomato sauce","Garlic"],
+    steps:[
+      "Boil water",
+      "Add pasta",
+      { text:"Prepare sauce",
+        substeps:[
+          "Heat oil",
+          "Add garlic",
+          { text:"Season", substeps:["Add salt","Add pepper"] }
+        ]
+      },
+      "Mix pasta with sauce",
+      "Serve hot"
+    ]
+  },
+  {
+    id:2,
+    title:"Sandwich",
+    ingredients:["Bread","Butter","Vegetables","Cheese"],
+    steps:["Toast bread","Apply butter","Add vegetables","Add cheese","Close sandwich"]
+  },
+  {
+    id:3,
+    title:"Omelette",
+    ingredients:["Eggs","Salt","Pepper","Oil","Onion"],
+    steps:["Beat eggs","Heat pan","Add oil","Pour eggs","Flip and cook"]
+  },
+  {
+    id:4,
+    title:"Salad",
+    ingredients:["Lettuce","Tomato","Cucumber","Salt","Lemon"],
+    steps:["Chop vegetables","Add salt","Add lemon","Mix well"]
+  }
 ];
 
-const container = document.querySelector("#recipe-container");
-const filterBtns = document.querySelectorAll("[data-filter]");
-const sortBtns = document.querySelectorAll("[data-sort]");
+const container = document.getElementById("recipe-container");
+const searchInput = document.getElementById("search-input");
+const clearBtn = document.getElementById("clear-search");
+const counter = document.getElementById("recipe-counter");
 
-let currentFilter="all";
-let currentSort="none";
+/* ---------- recursion ---------- */
 
-/* RECURSIVE STEP RENDER */
-const renderSteps = (steps, level=0) => {
-return steps.map(step=>{
-if(typeof step === "string"){
-return `<div class="step">${"→ ".repeat(level)}${step}</div>`;
-}
-return `
-<div class="step">${"→ ".repeat(level)}${step.text}</div>
-<div class="nested">${renderSteps(step.substeps, level+1)}</div>
-`;
-}).join("");
-};
+const renderSteps = (steps, level=0) => `
+<ul class="step-level-${level}">
+${steps.map(step=>{
+  if(typeof step==="string") return `<li>${step}</li>`;
+  return `<li>${step.text}${renderSteps(step.substeps, level+1)}</li>`;
+}).join("")}
+</ul>`;
 
-const createRecipeCard = r => `
-<div class="recipe-card" data-id="${r.id}">
+/* ---------- cards ---------- */
+
+const createCard = r => `
+<div class="recipe-card">
+
+<button class="favorite-btn" data-id="${r.id}">
+${favorites.includes(r.id) ? "❤️":"🤍"}
+</button>
+
 <h3>${r.title}</h3>
-<div class="recipe-meta">
-<span>⏱ ${r.time} min</span>
-<span class="difficulty ${r.difficulty}">${r.difficulty}</span>
+
+<div class="controls">
+<button class="toggle-btn" data-type="steps" data-id="${r.id}">Show Steps</button>
+<button class="toggle-btn" data-type="ingredients" data-id="${r.id}">Show Ingredients</button>
 </div>
-<p>${r.description}</p>
 
-<button class="toggle-btn" data-toggle="steps">Show Steps</button>
-<div class="steps-container">${renderSteps(r.steps)}</div>
+<div class="steps-container" data-id="${r.id}">
+${renderSteps(r.steps)}
+</div>
 
-<button class="toggle-btn" data-toggle="ingredients">Show Ingredients</button>
-<div class="ingredients-container">
+<div class="ingredients-container" data-id="${r.id}">
 <ul>${r.ingredients.map(i=>`<li>${i}</li>`).join("")}</ul>
 </div>
+
 </div>
 `;
 
-const renderRecipes = list => {
-container.innerHTML = list.map(createRecipeCard).join("");
-};
+/* ---------- display ---------- */
 
-/* FILTERS */
-const applyFilter = arr => {
-switch(currentFilter){
-case "easy": return arr.filter(r=>r.difficulty==="easy");
-case "medium": return arr.filter(r=>r.difficulty==="medium");
-case "hard": return arr.filter(r=>r.difficulty==="hard");
-case "quick": return arr.filter(r=>r.time<30);
-default: return arr;
-}
-};
-
-/* SORTS */
-const applySort = arr => {
-if(currentSort==="name") return [...arr].sort((a,b)=>a.title.localeCompare(b.title));
-if(currentSort==="time") return [...arr].sort((a,b)=>a.time-b.time);
-return arr;
-};
+const updateCounter = n => counter.textContent = `Showing ${n} of ${recipes.length} recipes`;
 
 const updateDisplay = () => {
-let result = applyFilter(recipes);
-result = applySort(result);
-renderRecipes(result);
+  const q = searchQuery.toLowerCase();
+  const filtered = recipes.filter(r =>
+    r.title.toLowerCase().includes(q) ||
+    r.ingredients.some(i=>i.toLowerCase().includes(q))
+  );
+  container.innerHTML = filtered.map(createCard).join("");
+  updateCounter(filtered.length);
 };
 
-const updateButtons = () => {
-filterBtns.forEach(b=>b.classList.toggle("active",b.dataset.filter===currentFilter));
-sortBtns.forEach(b=>b.classList.toggle("active",b.dataset.sort===currentSort));
+/* ---------- favorites ---------- */
+
+const saveFavs = () =>
+  localStorage.setItem("recipeFavorites", JSON.stringify(favorites));
+
+const toggleFav = id => {
+  favorites.includes(id)
+    ? favorites = favorites.filter(f=>f!==id)
+    : favorites.push(id);
+  saveFavs();
+  updateDisplay();
 };
 
-/* EVENT DELEGATION FOR TOGGLES */
+/* ---------- events ---------- */
+
 container.addEventListener("click", e => {
-if(!e.target.classList.contains("toggle-btn")) return;
 
-const card = e.target.closest(".recipe-card");
-const type = e.target.dataset.toggle;
+  if(e.target.classList.contains("favorite-btn")){
+    toggleFav(Number(e.target.dataset.id));
+  }
 
-const box = card.querySelector(`.${type}-container`);
-
-box.classList.toggle("visible");
-e.target.textContent = box.classList.contains("visible")
-? `Hide ${type}`
-: `Show ${type}`;
+  if(e.target.classList.contains("toggle-btn")){
+    const id = e.target.dataset.id;
+    const type = e.target.dataset.type;
+    const box = document.querySelector(`.${type}-container[data-id="${id}"]`);
+    box.classList.toggle("visible");
+    e.target.textContent = box.classList.contains("visible")
+      ? `Hide ${type}`
+      : `Show ${type}`;
+  }
 });
 
-/* FILTER & SORT EVENTS */
-filterBtns.forEach(b=>{
-b.onclick=()=>{
-currentFilter=b.dataset.filter;
-updateButtons();
-updateDisplay();
-};
+let timer;
+searchInput.addEventListener("input", () => {
+  clearTimeout(timer);
+  timer = setTimeout(()=>{
+    searchQuery = searchInput.value.trim();
+    clearBtn.style.display = searchQuery ? "inline":"none";
+    updateDisplay();
+  },300);
 });
 
-sortBtns.forEach(b=>{
-b.onclick=()=>{
-currentSort=b.dataset.sort;
-updateButtons();
-updateDisplay();
-};
+clearBtn.addEventListener("click", ()=>{
+  searchInput.value="";
+  searchQuery="";
+  clearBtn.style.display="none";
+  updateDisplay();
 });
 
-const init = () => {
-console.log("RecipeApp initializing...");
-updateDisplay();
-console.log("RecipeApp ready!");
-};
+/* ---------- init ---------- */
 
-return { init };
+updateDisplay();
 
 })();
-
-RecipeApp.init();
 </script>
 
 </body>
